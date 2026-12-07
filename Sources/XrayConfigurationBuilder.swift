@@ -79,11 +79,13 @@ enum XrayConfigurationBuilder {
             return [
                 "tag": "proxy",
                 "protocol": "vless",
-                "settings": ["vnext": [[
+                "settings": [
                     "address": host,
                     "port": port,
-                    "users": [userEntry]
-                ]]],
+                    "id": user,
+                    "encryption": userEntry["encryption"] ?? "none",
+                    "flow": userEntry["flow"] ?? ""
+                ],
                 "streamSettings": streamSettings(query: query)
             ]
 
@@ -97,11 +99,11 @@ enum XrayConfigurationBuilder {
             return [
                 "tag": "proxy",
                 "protocol": "trojan",
-                "settings": ["servers": [[
+                "settings": [
                     "address": host,
                     "port": port,
                     "password": user.isEmpty ? password : user
-                ]]],
+                ],
                 "streamSettings": streamSettings(query: query)
             ]
 
@@ -116,12 +118,10 @@ enum XrayConfigurationBuilder {
                 "tag": "proxy",
                 "protocol": "shadowsocks",
                 "settings": [
-                    "servers": [[
-                        "address": host,
-                        "port": port,
-                        "method": parts[0],
-                        "password": parts[1]
-                    ]]
+                    "address": host,
+                    "port": port,
+                    "method": parts[0],
+                    "password": parts[1]
                 ]
             ]
 
@@ -153,12 +153,15 @@ enum XrayConfigurationBuilder {
             ]
 
         case .socks5:
-            var server: [String: Any] = ["address": host, "port": port]
-            if !user.isEmpty { server["users"] = [["user": user, "pass": password]] }
+            var settings: [String: Any] = ["address": host, "port": port]
+            if !user.isEmpty {
+                settings["user"] = user
+                settings["pass"] = password
+            }
             return [
                 "tag": "proxy",
                 "protocol": "socks",
-                "settings": ["servers": [server]]
+                "settings": settings
             ]
 
         default:
@@ -212,15 +215,12 @@ enum XrayConfigurationBuilder {
         return [
             "tag": "proxy",
             "protocol": "vmess",
-            "settings": ["vnext": [[
+            "settings": [
                 "address": host,
                 "port": port,
-                "users": [[
-                    "id": id,
-                    "alterId": Int(String(describing: object["aid"] ?? "0")) ?? 0,
-                    "security": (object["scy"] as? String) ?? "auto"
-                ]]
-            ]]],
+                "id": id,
+                "security": (object["scy"] as? String) ?? "auto"
+            ],
             "streamSettings": stream
         ]
     }
