@@ -11,6 +11,9 @@ An iOS client project inspired by Xray-based VPN clients.
 - Local profile persistence, refresh and removal.
 - Server list is populated from imported profiles; there are no hardcoded country servers.
 - Xray-core is pinned as a Go dependency; CI builds a gomobile iOS XCFramework.
+- Share-link to Xray JSON conversion for VLESS, VMess, Trojan, Shadowsocks, Hysteria2 and SOCKS profiles.
+- Current Project X outbound schema and transport method names are used by the configuration builder.
+- Profile selection runs a local JSON generation/serialization check.
 - Network Extension target scaffold.
 
 ## Important status
