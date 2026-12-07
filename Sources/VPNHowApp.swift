@@ -42,6 +42,7 @@ struct ContentView: View {
     @State private var showServerPicker = false
     @State private var showImportSheet = false
     @State private var showInfo = false
+    @State private var infoMessage = "VPN-туннель пока не активирован. Трафик не маршрутизируется."
 
  
     var body: some View {
@@ -75,10 +76,10 @@ struct ContentView: View {
         .sheet(isPresented: $showImportSheet) {
             SubscriptionImportView(store: subscriptionStore)
         }
-        .alert("Состояние VPN-how", isPresented: $showInfo) {
+        .alert("VPN-how", isPresented: $showInfo) {
             Button("Понятно", role: .cancel) {}
         } message: {
-            Text("Xray-core добавлен в проект, но связка Packet Tunnel ↔ Xray через packet-to-SOCKS адаптер и полный запуск профилей ещё не готовы. Трафик пока не маршрутизируется.")
+            Text(infoMessage)
         }
     }
 
@@ -102,7 +103,10 @@ struct ContentView: View {
                     .foregroundStyle(AppPalette.muted)
             }
             Spacer()
-            Button { showInfo = true } label: {
+            Button {
+                infoMessage = "Xray-core добавлен, но packetFlow-to-Xray adapter и полная интеграция Packet Tunnel ещё не завершены. Трафик пока не маршрутизируется."
+                showInfo = true
+            } label: {
                 Image(systemName: "info")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(AppPalette.muted)
@@ -310,6 +314,17 @@ struct ContentView: View {
                     ForEach(subscriptionStore.profiles) { profile in
                         Button {
                             selectedServer = profile.name
+                            do {
+                                let data = try XrayConfigurationBuilder.makeConfiguration(for: profile)
+                                let object = try JSONSerialization.jsonObject(with: data)
+                                guard object is [String: Any] else {
+                                    throw XrayConfigurationError.invalidShareLink(profile.name)
+                                }
+                                infoMessage = "Профиль \(profile.name) преобразован в Xray JSON. Размер конфигурации: \(data.count) байт. Это проверка конфигурации, не подключение к серверу."
+                            } catch {
+                                infoMessage = error.localizedDescription
+                            }
+                            showInfo = true
                             selectedTab = .home
                         } label: {
                             HStack(spacing: 12) {
