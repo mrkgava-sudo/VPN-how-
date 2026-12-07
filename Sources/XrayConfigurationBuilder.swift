@@ -109,7 +109,12 @@ enum XrayConfigurationBuilder {
         case .shadowsocks:
             let decodedUser = decodeBase64Text(user)
             let credential = decodedUser ?? user
-            let parts = credential.split(separator: ":", maxSplits: 1).map(String.init)
+            let parts: [String]
+            if !password.isEmpty {
+                parts = [credential, password]
+            } else {
+                parts = credential.split(separator: ":", maxSplits: 1).map(String.init)
+            }
             guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else {
                 throw XrayConfigurationError.missingCredential("метод и пароль Shadowsocks")
             }
@@ -133,7 +138,7 @@ enum XrayConfigurationBuilder {
             if let obfs = query["obfs"], !obfs.isEmpty {
                 hysteriaSettings["obfs"] = obfs
             }
-            if let obfsPassword = query["obfs-password"] ?? query["obfs-password"], !obfsPassword.isEmpty {
+            if let obfsPassword = query["obfs-password"], !obfsPassword.isEmpty {
                 hysteriaSettings["obfsPassword"] = obfsPassword
             }
             var tls: [String: Any] = ["alpn": ["h3"]]
