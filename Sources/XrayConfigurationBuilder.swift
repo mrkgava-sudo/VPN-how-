@@ -74,18 +74,17 @@ enum XrayConfigurationBuilder {
         switch profile.protocolType {
         case .vless:
             guard !user.isEmpty else { throw XrayConfigurationError.missingCredential("UUID") }
-            var userEntry: [String: Any] = ["id": user, "encryption": query["encryption"] ?? "none"]
-            if let flow = query["flow"], !flow.isEmpty { userEntry["flow"] = flow }
+            var vlessSettings: [String: Any] = [
+                "address": host,
+                "port": port,
+                "id": user,
+                "encryption": query["encryption"] ?? "none"
+            ]
+            if let flow = query["flow"], !flow.isEmpty { vlessSettings["flow"] = flow }
             return [
                 "tag": "proxy",
                 "protocol": "vless",
-                "settings": [
-                    "address": host,
-                    "port": port,
-                    "id": user,
-                    "encryption": userEntry["encryption"] ?? "none",
-                    "flow": userEntry["flow"] ?? ""
-                ],
+                "settings": vlessSettings,
                 "streamSettings": streamSettings(query: query)
             ]
 
@@ -194,11 +193,20 @@ enum XrayConfigurationBuilder {
             throw XrayConfigurationError.invalidShareLink("VMess port")
         }
         let network = (object["net"] as? String ?? "tcp").lowercased()
+        let method: String
+        switch network {
+        case "ws", "websocket": method = "websocket"
+        case "grpc": method = "grpc"
+        case "httpupgrade": method = "httpupgrade"
+        case "xhttp": method = "xhttp"
+        case "kcp", "mkcp": method = "mkcp"
+        default: method = "raw"
+        }
         let tls = (object["tls"] as? String ?? "").lowercased()
         let sni = (object["sni"] as? String) ?? (object["host"] as? String) ?? host
         let path = (object["path"] as? String) ?? "/"
 
-        var stream: [String: Any] = ["network": network]
+        var stream: [String: Any] = ["method": method]
         if tls == "tls" {
             stream["security"] = "tls"
             stream["tlsSettings"] = ["serverName": sni]
@@ -253,12 +261,12 @@ enum XrayConfigurationBuilder {
             stream["realitySettings"] = reality
         }
 
-        if network == "ws" {
+        if method == "websocket" {
             var ws: [String: Any] = [:]
             if let path = query["path"], !path.isEmpty { ws["path"] = path }
             if let host = query["host"], !host.isEmpty { ws["headers"] = ["Host": host] }
             stream["wsSettings"] = ws
-        } else if network == "grpc" {
+        } else if method == "grpc" {
             stream["grpcSettings"] = ["serviceName": query["servicename"] ?? query["serviceName"] ?? ""]
         } else if method == "httpupgrade" {
             stream["httpupgradeSettings"] = [
