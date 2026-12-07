@@ -33,7 +33,7 @@ jobs:
       - name: Package unsigned IPA
         run: |
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/VPNHow.app Payload/
+          cp -R build/Build/Products/Release-iphoneos/VPN-how.app Payload/
           /usr/bin/zip -r VPN-how-unsigned.ipa Payload
           rm -rf Payload
 
