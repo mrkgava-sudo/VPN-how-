@@ -10,6 +10,10 @@ on:
       - 'project.yml'
       - '.github/workflows/build.yml'
 
+concurrency:
+  group: vpnhow-ios-build-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: macos-15
