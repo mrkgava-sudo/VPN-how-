@@ -1,0 +1,208 @@
+import Foundation
+
+enum XrayConfigurationError: LocalizedError {
+    case unsupportedProtocol(String)
+    case invalidShareLink(String)
+    case missingCredential(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .unsupportedProtocol(let value):
+            return "Xray-how пока не умеет преобразовать протокол \(value) в конфигурацию."
+        case .invalidShareLink(let value):
+            return "Некорректная ссылка профиля: \(value)"
+        case .missingCredential(let value):
+            return "В ссылке профиля отсутствует обязательное поле: \(value)"
+        }
+    }
+}
+
+/// Converts imported share links into Xray JSON. This creates a local SOCKS
+/// inbound for a future packetFlow adapter; it does not itself route iOS traffic.
+enum XrayConfigurationBuilder {
+    static func makeConfiguration(for profile: ServerProfile, localSocksPort: Int = 10808) throws -> Data {
+        guard (1024...65535).contains(localSocksPort) else {
+            throw XrayConfigurationError.invalidShareLink("локальный SOCKS-порт")
+        }
+
+        let outbound = try makeOutbound(profile)
+        let config: [String: Any] = [
+            "log": ["loglevel": "warning"],
+            "inbounds": [[
+                "tag": "local-socks",
+                "listen": "127.0.0.1",
+                "port": localSocksPort,
+                "protocol": "socks",
+                "settings": ["auth": "noauth", "udp": true]
+            ]],
+            "outbounds": [
+                outbound,
+                ["tag": "direct", "protocol": "freedom"],
+                ["tag": "block", "protocol": "blackhole"]
+            ],
+            "routing": [
+                "domainStrategy": "AsIs",
+                "rules": [[
+                    "type": "field",
+                    "inboundTag": ["local-socks"],
+                    "outboundTag": "proxy"
+                ]]
+            ]
+        ]
+
+        return try JSONSerialization.data(withJSONObject: config, options: [.sortedKeys])
+    }
+
+    private static func makeOutbound(_ profile: ServerProfile) throws -> [String: Any] {
+        if profile.protocolType == .vmess {
+            return try vmessOutbound(profile.rawConfiguration)
+        }
+
+        guard let components = URLComponents(string: profile.rawConfiguration),
+              let host = components.host,
+              let port = components.port else {
+            throw XrayConfigurationError.invalidShareLink(profile.name)
+        }
+
+        let query = Dictionary(
+            (components.queryItems ?? []).map { ($0.name.lowercased(), $0.value ?? "") },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let user = components.user?.removingPercentEncoding ?? ""
+        let password = components.password?.removingPercentEncoding ?? ""
+
+        switch profile.protocolType {
+        case .vless:
+            guard !user.isEmpty else { throw XrayConfigurationError.missingCredential("UUID") }
+            var userEntry: [String: Any] = ["id": user, "encryption": query["encryption"] ?? "none"]
+            if let flow = query["flow"], !flow.isEmpty { userEntry["flow"] = flow }
+            return [
+                "tag": "proxy",
+                "protocol": "vless",
+                "settings": ["vnext": [[
+                    "address": host,
+                    "port": port,
+                    "users": [userEntry]
+                ]]],
+                "streamSettings": streamSettings(query: query)
+            ]
+
+        case .vmess:
+            throw XrayConfigurationError.invalidShareLink("VMess")
+
+        case .trojan:
+            guard !user.isEmpty || !password.isEmpty else {
+                throw XrayConfigurationError.missingCredential("пароль Trojan")
+            }
+            return [
+                "tag": "proxy",
+                "protocol": "trojan",
+                "settings": ["servers": [[
+                    "address": host,
+                    "port": port,
+                    "password": user.isEmpty ? password : user
+                ]]],
+                "streamSettings": streamSettings(query: query)
+            ]
+
+        case .socks5:
+            var server: [String: Any] = ["address": host, "port": port]
+            if !user.isEmpty { server["users"] = [["user": user, "pass": password]] }
+            return [
+                "tag": "proxy",
+                "protocol": "socks",
+                "settings": ["servers": [server]]
+            ]
+
+        default:
+            throw XrayConfigurationError.unsupportedProtocol(profile.protocolType.title)
+        }
+    }
+
+    private static func vmessOutbound(_ raw: String) throws -> [String: Any] {
+        let payload = String(raw.dropFirst("vmess://".count))
+        let normalized = payload.replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        let padded = normalized + String(repeating: "=", count: (4 - normalized.count % 4) % 4)
+        guard let data = Data(base64Encoded: padded),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let host = object["add"] as? String,
+              let id = object["id"] as? String else {
+            throw XrayConfigurationError.invalidShareLink("VMess")
+        }
+
+        let port = Int(String(describing: object["port"] ?? "443")) ?? 443
+        guard (1...65535).contains(port) else {
+            throw XrayConfigurationError.invalidShareLink("VMess port")
+        }
+        let network = (object["net"] as? String ?? "tcp").lowercased()
+        let tls = (object["tls"] as? String ?? "").lowercased()
+        let sni = (object["sni"] as? String) ?? (object["host"] as? String) ?? host
+        let path = (object["path"] as? String) ?? "/"
+
+        var stream: [String: Any] = ["network": network]
+        if tls == "tls" {
+            stream["security"] = "tls"
+            stream["tlsSettings"] = ["serverName": sni]
+        } else {
+            stream["security"] = "none"
+        }
+
+        if network == "ws" {
+            stream["wsSettings"] = ["path": path, "headers": ["Host": (object["host"] as? String) ?? sni]]
+        } else if network == "grpc" {
+            stream["grpcSettings"] = ["serviceName": path]
+        }
+
+        return [
+            "tag": "proxy",
+            "protocol": "vmess",
+            "settings": ["vnext": [[
+                "address": host,
+                "port": port,
+                "users": [[
+                    "id": id,
+                    "alterId": Int(String(describing: object["aid"] ?? "0")) ?? 0,
+                    "security": (object["scy"] as? String) ?? "auto"
+                ]]
+            ]]],
+            "streamSettings": stream
+        ]
+    }
+
+    private static func streamSettings(query: [String: String]) -> [String: Any] {
+        let network = query["type"] ?? query["network"] ?? "tcp"
+        let security = query["security"] ?? "none"
+        var stream: [String: Any] = ["network": network, "security": security]
+
+        if security == "tls" {
+            var tls: [String: Any] = [:]
+            if let sni = query["sni"], !sni.isEmpty { tls["serverName"] = sni }
+            if let alpn = query["alpn"], !alpn.isEmpty { tls["alpn"] = alpn.split(separator: ",").map(String.init) }
+            stream["tlsSettings"] = tls
+        } else if security == "reality" {
+            var reality: [String: Any] = [:]
+            if let sni = query["sni"], !sni.isEmpty { reality["serverName"] = sni }
+            if let key = query["pbk"], !key.isEmpty { reality["publicKey"] = key }
+            if let sid = query["sid"], !sid.isEmpty { reality["shortId"] = sid }
+            reality["fingerprint"] = query["fp"] ?? "chrome"
+            stream["realitySettings"] = reality
+        }
+
+        if network == "ws" {
+            var ws: [String: Any] = [:]
+            if let path = query["path"], !path.isEmpty { ws["path"] = path }
+            if let host = query["host"], !host.isEmpty { ws["headers"] = ["Host": host] }
+            stream["wsSettings"] = ws
+        } else if network == "grpc" {
+            stream["grpcSettings"] = ["serviceName": query["servicename"] ?? query["serviceName"] ?? ""]
+        } else if network == "httpupgrade" {
+            stream["httpupgradeSettings"] = [
+                "path": query["path"] ?? "/",
+                "host": query["host"] ?? ""
+            ]
+        }
+
+        return stream
+    }
+}
