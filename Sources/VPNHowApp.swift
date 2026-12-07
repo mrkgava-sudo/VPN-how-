@@ -37,7 +37,7 @@ struct ContentView: View {
     @State private var selectedTab: MainTab = .home
     @State private var isConnected = false
     @State private var isConnecting = false
-    @State private var selectedServer = "Автоматический"
+    @State private var selectedServer = "Не выбран"
     @State private var startedAt: Date?
     @State private var showServerPicker = false
     @State private var showImportSheet = false
@@ -62,9 +62,6 @@ struct ContentView: View {
         }
         .preferredColorScheme(.dark)
         .confirmationDialog("Выбрать локацию", isPresented: $showServerPicker, titleVisibility: .visible) {
-            ForEach(servers, id: \.self) { server in
-                Button(server) { selectedServer = server }
-            }
             if subscriptionStore.profiles.isEmpty {
                 Button("Добавить подписку") { showImportSheet = true }
             } else {
@@ -189,7 +186,7 @@ struct ContentView: View {
                         Image(systemName: isConnected ? "stop.fill" : "power")
                             .font(.system(size: 14, weight: .bold))
                     }
-                    Text("ЯДРО ЕЩЁ НАСТРАИВАЕТСЯ")
+                    Text("ПОДКЛЮЧЕНИЕ ПОКА НЕДОСТУПНО")
                         .font(.system(size: 13, weight: .heavy, design: .rounded))
                         .tracking(1.1)
                 }
@@ -289,8 +286,8 @@ struct ContentView: View {
                     HStack(spacing: 12) {
                     Image(systemName: "doc.badge.plus").font(.system(size: 23)).foregroundStyle(AppPalette.accent)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Добавить конфигурацию").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                        Text("VLESS, VMess, Trojan, Shadowsocks").font(.system(size: 11)).foregroundStyle(AppPalette.muted)
+                        Text("Добавить подписку").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                        Text("Импорт ссылки подписки или отдельного профиля").font(.system(size: 11)).foregroundStyle(AppPalette.muted)
                     }
                     Spacer()
                     Image(systemName: "plus.circle.fill").foregroundStyle(AppPalette.accent).font(.system(size: 21))
@@ -304,7 +301,7 @@ struct ContentView: View {
                     Image(systemName: "square.stack.3d.up")
                         .font(.system(size: 30)).foregroundStyle(AppPalette.muted.opacity(0.7))
                     Text("Пока нет профилей").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                    Text("Импорт конфигураций появится на следующем этапе.")
+                    Text("Добавь ссылку подписки, чтобы загрузить реальные серверы.")
                         .font(.system(size: 12)).foregroundStyle(AppPalette.muted).multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 48)
