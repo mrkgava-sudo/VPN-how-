@@ -145,7 +145,7 @@ enum XrayConfigurationBuilder {
                 "protocol": "hysteria",
                 "settings": ["version": 2, "address": host, "port": port],
                 "streamSettings": [
-                    "network": "hysteria",
+                    "method": "hysteria",
                     "security": "tls",
                     "tlsSettings": tls,
                     "hysteriaSettings": hysteriaSettings
@@ -203,9 +203,9 @@ enum XrayConfigurationBuilder {
             stream["security"] = "none"
         }
 
-        if network == "ws" {
+        if method == "websocket" {
             stream["wsSettings"] = ["path": path, "headers": ["Host": (object["host"] as? String) ?? sni]]
-        } else if network == "grpc" {
+        } else if method == "grpc" {
             stream["grpcSettings"] = ["serviceName": path]
         }
 
@@ -226,9 +226,18 @@ enum XrayConfigurationBuilder {
     }
 
     private static func streamSettings(query: [String: String]) -> [String: Any] {
-        let network = query["type"] ?? query["network"] ?? "tcp"
+        let requestedNetwork = (query["type"] ?? query["network"] ?? "tcp").lowercased()
+        let method: String
+        switch requestedNetwork {
+        case "ws", "websocket": method = "websocket"
+        case "grpc": method = "grpc"
+        case "httpupgrade": method = "httpupgrade"
+        case "xhttp": method = "xhttp"
+        case "kcp", "mkcp": method = "mkcp"
+        default: method = "raw"
+        }
         let security = query["security"] ?? "none"
-        var stream: [String: Any] = ["network": network, "security": security]
+        var stream: [String: Any] = ["method": method, "security": security]
 
         if security == "tls" {
             var tls: [String: Any] = [:]
@@ -251,8 +260,13 @@ enum XrayConfigurationBuilder {
             stream["wsSettings"] = ws
         } else if network == "grpc" {
             stream["grpcSettings"] = ["serviceName": query["servicename"] ?? query["serviceName"] ?? ""]
-        } else if network == "httpupgrade" {
+        } else if method == "httpupgrade" {
             stream["httpupgradeSettings"] = [
+                "path": query["path"] ?? "/",
+                "host": query["host"] ?? ""
+            ]
+        } else if method == "xhttp" {
+            stream["xhttpSettings"] = [
                 "path": query["path"] ?? "/",
                 "host": query["host"] ?? ""
             ]
