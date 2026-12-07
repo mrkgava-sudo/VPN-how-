@@ -178,10 +178,7 @@ final class SubscriptionStore: ObservableObject {
 
     func importSubscription(_ value: String) async {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: trimmed),
-              let scheme = url.scheme?.lowercased(),
-              ["https", "http"].contains(scheme),
-              url.host != nil else {
+        guard !trimmed.isEmpty else {
             lastError = SubscriptionError.invalidURL.localizedDescription
             return
         }
@@ -191,30 +188,46 @@ final class SubscriptionStore: ObservableObject {
         defer { isLoading = false }
 
         do {
-            var request = URLRequest(url: url)
-            request.timeoutInterval = 25
-            request.setValue("VPN-how/0.2", forHTTPHeaderField: "User-Agent")
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard let http = response as? HTTPURLResponse,
-                  (200...299).contains(http.statusCode) else {
-                let code = (response as? HTTPURLResponse)?.statusCode ?? -1
-                throw SubscriptionError.httpStatus(code)
-            }
-            guard data.count <= 2_000_000 else { throw SubscriptionError.responseTooLarge }
-            guard let body = String(data: data, encoding: .utf8) else {
-                throw SubscriptionError.emptySubscription
+            let parsed: [ServerProfile]
+            if trimmed.lowercased().hasPrefix("http://") || trimmed.lowercased().hasPrefix("https://") {
+                guard let url = URL(string: trimmed), url.host != nil else {
+                    throw SubscriptionError.invalidURL
+                }
+                var request = URLRequest(url: url)
+                request.timeoutInterval = 25
+                request.setValue("VPN-how/0.2", forHTTPHeaderField: "User-Agent")
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard let http = response as? HTTPURLResponse,
+                      (200...299).contains(http.statusCode) else {
+                    let code = (response as? HTTPURLResponse)?.statusCode ?? -1
+                    throw SubscriptionError.httpStatus(code)
+                }
+                guard data.count <= 2_000_000 else { throw SubscriptionError.responseTooLarge }
+                guard let body = String(data: data, encoding: .utf8) else {
+                    throw SubscriptionError.emptySubscription
+                }
+                parsed = try SubscriptionParser.parse(body, source: trimmed)
+                subscriptionURL = trimmed
+                UserDefaults.standard.set(trimmed, forKey: defaultsKey)
+            } else {
+                parsed = try SubscriptionParser.parse(trimmed, source: "manual")
             }
 
-            let parsed = try SubscriptionParser.parse(body, source: trimmed)
             profiles = parsed
-            subscriptionURL = trimmed
-            UserDefaults.standard.set(trimmed, forKey: defaultsKey)
             if let encoded = try? JSONEncoder().encode(parsed) {
                 UserDefaults.standard.set(encoded, forKey: profilesKey)
             }
         } catch {
             lastError = error.localizedDescription
         }
+    }
+
+    func refreshSubscription() async {
+        guard let subscriptionURL else {
+            lastError = "Сначала добавь ссылку на подписку."
+            return
+        }
+        await importSubscription(subscriptionURL)
     }
 
     func removeSubscription() {
