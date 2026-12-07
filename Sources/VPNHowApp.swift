@@ -33,16 +33,17 @@ private enum MainTab: String, CaseIterable {
 }
 
 struct ContentView: View {
+    @StateObject private var subscriptionStore = SubscriptionStore()
     @State private var selectedTab: MainTab = .home
     @State private var isConnected = false
     @State private var isConnecting = false
     @State private var selectedServer = "Автоматический"
     @State private var startedAt: Date?
     @State private var showServerPicker = false
+    @State private var showImportSheet = false
     @State private var showInfo = false
 
-    private let servers = ["Автоматический", "🇫🇮 Финляндия", "🇳🇱 Нидерланды", "🇩🇪 Германия", "🇺🇸 США"]
-
+ 
     var body: some View {
         ZStack {
             AppPalette.background.ignoresSafeArea()
@@ -64,12 +65,23 @@ struct ContentView: View {
             ForEach(servers, id: \.self) { server in
                 Button(server) { selectedServer = server }
             }
+            if subscriptionStore.profiles.isEmpty {
+                Button("Добавить подписку") { showImportSheet = true }
+            } else {
+                ForEach(subscriptionStore.profiles) { profile in
+                    Button(profile.name) { selectedServer = profile.name }
+                }
+            }
+            Button("Импорт подписки") { showImportSheet = true }
             Button("Отмена", role: .cancel) {}
         }
-        .alert("Демонстрационный режим", isPresented: $showInfo) {
+        .sheet(isPresented: $showImportSheet) {
+            SubscriptionImportView(store: subscriptionStore)
+        }
+        .alert("Состояние VPN-how", isPresented: $showInfo) {
             Button("Понятно", role: .cancel) {}
         } message: {
-            Text("Сейчас приложение показывает только интерфейс и имитирует подключение. VPN-туннель и передача трафика ещё не реализованы.")
+            Text("Xray-core добавлен в проект, но связка Packet Tunnel ↔ Xray через packet-to-SOCKS адаптер и полный запуск профилей ещё не готовы. Трафик пока не маршрутизируется.")
         }
     }
 
@@ -177,7 +189,7 @@ struct ContentView: View {
                         Image(systemName: isConnected ? "stop.fill" : "power")
                             .font(.system(size: 14, weight: .bold))
                     }
-                    Text(isConnecting ? "ПОДКЛЮЧЕНИЕ" : (isConnected ? "ОТКЛЮЧИТЬСЯ" : "ПОДКЛЮЧИТЬСЯ"))
+                    Text("ЯДРО ЕЩЁ НАСТРАИВАЕТСЯ")
                         .font(.system(size: 13, weight: .heavy, design: .rounded))
                         .tracking(1.1)
                 }
@@ -187,7 +199,7 @@ struct ContentView: View {
                 .background(AppPalette.accent, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
             }
             .buttonStyle(.plain)
-            .disabled(isConnecting)
+             .disabled(true)
 
             HStack(spacing: 6) {
                 Image(systemName: "clock")
@@ -213,7 +225,10 @@ struct ContentView: View {
     }
 
     private var serverCard: some View {
-        Button { showServerPicker = true } label: {
+        Button {
+            if subscriptionStore.profiles.isEmpty { showImportSheet = true }
+            else { showServerPicker = true }
+        } label: {
             HStack(spacing: 12) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 12).fill(AppPalette.accent.opacity(0.12)).frame(width: 43, height: 43)
@@ -222,7 +237,8 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("ЛОКАЦИЯ СЕРВЕРА")
                         .font(.system(size: 9, weight: .bold)).tracking(1.2).foregroundStyle(AppPalette.muted)
-                    Text(selectedServer).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                    Text(subscriptionStore.profiles.first(where: { $0.name == selectedServer })?.name ?? (subscriptionStore.profiles.isEmpty ? "Добавь подписку" : selectedServer))
+                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
                 }
                 Spacer()
                 Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(AppPalette.muted)
@@ -254,7 +270,7 @@ struct ContentView: View {
     private var demoNotice: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "info.circle.fill").foregroundStyle(AppPalette.accent)
-            Text("Демо-режим: кнопка меняет состояние интерфейса. Реальный VPN-туннель пока не подключён.")
+            Text("Xray-core добавлен. Сейчас настраивается связка сетевого расширения iOS и packet-to-SOCKS адаптера. Подключение пока отключено, трафик не проходит через VPN.")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(AppPalette.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -268,7 +284,9 @@ struct ContentView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 pageTitle("Профили", subtitle: "Управляй своими конфигурациями")
-                HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 13) {
+                Button { showImportSheet = true } label: {
+                    HStack(spacing: 12) {
                     Image(systemName: "doc.badge.plus").font(.system(size: 23)).foregroundStyle(AppPalette.accent)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Добавить конфигурацию").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
@@ -277,8 +295,11 @@ struct ContentView: View {
                     Spacer()
                     Image(systemName: "plus.circle.fill").foregroundStyle(AppPalette.accent).font(.system(size: 21))
                 }
-                .padding(17)
-                .background(AppPalette.panel, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+                    .padding(17)
+                    .background(AppPalette.panel, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                if subscriptionStore.profiles.isEmpty {
                 VStack(spacing: 10) {
                     Image(systemName: "square.stack.3d.up")
                         .font(.system(size: 30)).foregroundStyle(AppPalette.muted.opacity(0.7))
@@ -288,6 +309,40 @@ struct ContentView: View {
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 48)
                 .background(AppPalette.panel.opacity(0.65), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                } else {
+                    ForEach(subscriptionStore.profiles) { profile in
+                        Button {
+                            selectedServer = profile.name
+                            selectedTab = .home
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "server.rack")
+                                    .foregroundStyle(AppPalette.accent)
+                                    .frame(width: 38, height: 38)
+                                    .background(AppPalette.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 11))
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(profile.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                                    Text("\(profile.protocolType.title) · \(profile.host):\(profile.port)")
+                                        .font(.system(size: 10, design: .monospaced)).foregroundStyle(AppPalette.muted)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").foregroundStyle(AppPalette.muted)
+                            }
+                            .padding(13)
+                            .background(AppPalette.panel, in: RoundedRectangle(cornerRadius: 16))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    Button {
+                        Task { await subscriptionStore.refreshSubscription() }
+                    } label: {
+                        Label("Обновить подписку", systemImage: "arrow.clockwise")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(AppPalette.accent)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .disabled(subscriptionStore.isLoading || subscriptionStore.subscriptionURL == nil)
+                }
             }
             .padding(20)
         }
@@ -358,20 +413,6 @@ struct ContentView: View {
     }
 
     private func toggleConnection() {
-        if isConnected {
-            withAnimation(.easeInOut(duration: 0.25)) {
-                isConnected = false
-                startedAt = nil
-            }
-            return
-        }
-        isConnecting = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) {
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.78)) {
-                isConnecting = false
-                isConnected = true
-                startedAt = Date()
-            }
-        }
+        showInfo = true
     }
 }
