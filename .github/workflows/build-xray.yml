@@ -1,0 +1,48 @@
+name: Build Xray iOS Framework
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "engine/**"
+      - ".github/workflows/build-xray.yml"
+
+jobs:
+  build-xray:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.x"
+          cache-dependency-path: engine/go.sum
+
+      - name: Install gomobile
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          gomobile init
+
+      - name: Resolve Go dependencies
+        working-directory: engine
+        run: go mod tidy
+
+      - name: Build Xray XCFramework
+        working-directory: engine
+        run: |
+          mkdir -p ../Frameworks
+          gomobile bind -target=ios -iosversion=16.0 -o ../Frameworks/XrayBridge.xcframework ./bridge
+
+      - name: Upload Xray framework
+        uses: actions/upload-artifact@v4
+        with:
+          name: VPN-how-Xray-iOS-XCFramework
+          path: Frameworks/XrayBridge.xcframework
+          if-no-files-found: error
+          retention-days: 14
