@@ -105,6 +105,53 @@ enum XrayConfigurationBuilder {
                 "streamSettings": streamSettings(query: query)
             ]
 
+        case .shadowsocks:
+            let decodedUser = decodeBase64Text(user)
+            let credential = decodedUser ?? user
+            let parts = credential.split(separator: ":", maxSplits: 1).map(String.init)
+            guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else {
+                throw XrayConfigurationError.missingCredential("метод и пароль Shadowsocks")
+            }
+            return [
+                "tag": "proxy",
+                "protocol": "shadowsocks",
+                "settings": [
+                    "servers": [[
+                        "address": host,
+                        "port": port,
+                        "method": parts[0],
+                        "password": parts[1]
+                    ]]
+                ]
+            ]
+
+        case .hysteria2:
+            guard !user.isEmpty || !password.isEmpty else {
+                throw XrayConfigurationError.missingCredential("пароль Hysteria2")
+            }
+            let auth = user.isEmpty ? password : user
+            var hysteriaSettings: [String: Any] = ["version": 2, "auth": auth]
+            if let obfs = query["obfs"], !obfs.isEmpty {
+                hysteriaSettings["obfs"] = obfs
+            }
+            if let obfsPassword = query["obfs-password"] ?? query["obfs-password"], !obfsPassword.isEmpty {
+                hysteriaSettings["obfsPassword"] = obfsPassword
+            }
+            var tls: [String: Any] = ["alpn": ["h3"]]
+            if let sni = query["sni"], !sni.isEmpty { tls["serverName"] = sni }
+            if query["insecure"] == "1" || query["insecure"] == "true" { tls["allowInsecure"] = true }
+            return [
+                "tag": "proxy",
+                "protocol": "hysteria",
+                "settings": ["version": 2, "address": host, "port": port],
+                "streamSettings": [
+                    "network": "hysteria",
+                    "security": "tls",
+                    "tlsSettings": tls,
+                    "hysteriaSettings": hysteriaSettings
+                ]
+            ]
+
         case .socks5:
             var server: [String: Any] = ["address": host, "port": port]
             if !user.isEmpty { server["users"] = [["user": user, "pass": password]] }
@@ -117,6 +164,14 @@ enum XrayConfigurationBuilder {
         default:
             throw XrayConfigurationError.unsupportedProtocol(profile.protocolType.title)
         }
+    }
+
+    private static func decodeBase64Text(_ value: String) -> String? {
+        let normalized = value.replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/")
+        let padded = normalized + String(repeating: "=", count: (4 - normalized.count % 4) % 4)
+        guard let data = Data(base64Encoded: padded) else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 
     private static func vmessOutbound(_ raw: String) throws -> [String: Any] {
