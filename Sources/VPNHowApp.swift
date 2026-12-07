@@ -191,7 +191,13 @@ struct ContentView: View {
 
             HStack(spacing: 6) {
                 Image(systemName: "clock")
-                Text(isConnected ? elapsedText : "Время сессии  00:00:00")
+                if isConnected {
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    Text(elapsedText)
+                }
+            } else {
+                Text("Время сессии  00:00:00")
+            }
             }
             .font(.system(size: 11, weight: .medium, design: .monospaced))
             .foregroundStyle(AppPalette.muted)
