@@ -6,15 +6,40 @@ on:
     branches: [main]
     paths:
       - 'Sources/**'
+      - 'engine/**'
       - 'project.yml'
       - '.github/workflows/build.yml'
 
 jobs:
   build:
     runs-on: macos-15
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Install Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.x"
+          cache-dependency-path: engine/go.sum
+
+      - name: Install gomobile
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          gomobile init
+
+      - name: Resolve Xray dependencies
+        working-directory: engine
+        run: go mod tidy
+
+      - name: Build Xray iOS framework
+        working-directory: engine
+        run: |
+          mkdir -p ../Frameworks
+          gomobile bind -target=ios -iosversion=16.0 -o ../Frameworks/Bridge.xcframework ./bridge
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -22,7 +47,7 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build unsigned iOS app
+      - name: Build unsigned iOS app and extension
         run: |
           xcodebuild \
             -project VPNHow.xcodeproj \
