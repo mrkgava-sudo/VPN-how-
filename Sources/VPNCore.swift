@@ -35,6 +35,7 @@ struct ServerProfile: Identifiable, Codable, Hashable {
 
 enum SubscriptionError: LocalizedError {
     case invalidURL
+    case httpsRequired
     case httpStatus(Int)
     case emptySubscription
     case unsupportedConfiguration(String)
@@ -43,6 +44,7 @@ enum SubscriptionError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidURL: return "Некорректная ссылка подписки."
+        case .httpsRequired: return "Подписка должна использовать защищённый адрес HTTPS."
         case .httpStatus(let code): return "Сервер подписки вернул HTTP \(code)."
         case .emptySubscription: return "В подписке не найдено поддерживаемых серверов."
         case .unsupportedConfiguration(let value): return "Не удалось разобрать конфигурацию: \(value)"
@@ -192,6 +194,9 @@ final class SubscriptionStore: ObservableObject {
             if trimmed.lowercased().hasPrefix("http://") || trimmed.lowercased().hasPrefix("https://") {
                 guard let url = URL(string: trimmed), url.host != nil else {
                     throw SubscriptionError.invalidURL
+                }
+                guard url.scheme?.lowercased() == "https" else {
+                    throw SubscriptionError.httpsRequired
                 }
                 var request = URLRequest(url: url)
                 request.timeoutInterval = 25
