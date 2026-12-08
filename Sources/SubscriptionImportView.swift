@@ -16,13 +16,13 @@ struct SubscriptionImportView: View {
                             Text("Импорт серверов")
                                 .font(.system(size: 27, weight: .bold, design: .rounded))
                                 .foregroundStyle(.white)
-                            Text("Вставь ссылку подписки или отдельную ссылку VLESS / VMess / Trojan.")
+                            Text("Вставь свою HTTPS-ссылку подписки. VPN-how загрузит список серверов и сохранит ссылку для обновления.")
                                 .font(.system(size: 13))
                                 .foregroundStyle(.white.opacity(0.58))
                         }
 
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("ССЫЛКА ИЛИ КОНФИГУРАЦИЯ")
+                            Text("HTTPS-ССЫЛКА ПОДПИСКИ ИЛИ КОНФИГУРАЦИЯ")
                                 .font(.system(size: 10, weight: .bold))
                                 .tracking(1.2)
                                 .foregroundStyle(.white.opacity(0.55))
@@ -98,7 +98,7 @@ struct SubscriptionImportView: View {
                             .background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 15))
                         }
 
-                        Text("Поддержка форматов зависит от возможностей парсера. Импорт профиля ещё не означает, что VPN-туннель уже подключён.")
+                        Text("Поддерживаются HTTPS-подписки с VLESS, VMess, Trojan, Shadowsocks, Hysteria2 и SOCKS-ссылками. После импорта серверы появятся в списке профилей. HTTP-ссылки не принимаются. Сам импорт ещё не означает, что VPN-туннель подключён.")
                             .font(.system(size: 11))
                             .foregroundStyle(.white.opacity(0.48))
                             .fixedSize(horizontal: false, vertical: true)
