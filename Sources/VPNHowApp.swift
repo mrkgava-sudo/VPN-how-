@@ -285,31 +285,48 @@ struct ContentView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 pageTitle("Профили", subtitle: "Управляй своими конфигурациями")
-                VStack(alignment: .leading, spacing: 13) {
-                Button { showImportSheet = true } label: {
+
+                Button {
+                    showImportSheet = true
+                } label: {
                     HStack(spacing: 12) {
-                    Image(systemName: "doc.badge.plus").font(.system(size: 23)).foregroundStyle(AppPalette.accent)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Добавить подписку").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                        Text("Импорт ссылки подписки или отдельного профиля").font(.system(size: 11)).foregroundStyle(AppPalette.muted)
+                        Image(systemName: "doc.badge.plus")
+                            .font(.system(size: 23))
+                            .foregroundStyle(AppPalette.accent)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Добавить подписку")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(.white)
+                            Text("Импорт HTTPS-ссылки подписки или отдельного профиля")
+                                .font(.system(size: 11))
+                                .foregroundStyle(AppPalette.muted)
+                        }
+                        Spacer()
+                        Image(systemName: "plus.circle.fill")
+                            .foregroundStyle(AppPalette.accent)
+                            .font(.system(size: 21))
                     }
-                    Spacer()
-                    Image(systemName: "plus.circle.fill").foregroundStyle(AppPalette.accent).font(.system(size: 21))
-                }
                     .padding(17)
                     .background(AppPalette.panel, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
                 }
                 .buttonStyle(.plain)
+
                 if subscriptionStore.profiles.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "square.stack.3d.up")
-                        .font(.system(size: 30)).foregroundStyle(AppPalette.muted.opacity(0.7))
-                    Text("Пока нет профилей").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                    Text("Добавь ссылку подписки, чтобы загрузить реальные серверы.")
-                        .font(.system(size: 12)).foregroundStyle(AppPalette.muted).multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity).padding(.vertical, 48)
-                .background(AppPalette.panel.opacity(0.65), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    VStack(spacing: 10) {
+                        Image(systemName: "square.stack.3d.up")
+                            .font(.system(size: 30))
+                            .foregroundStyle(AppPalette.muted.opacity(0.7))
+                        Text("Пока нет профилей")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.white)
+                        Text("Добавь HTTPS-ссылку подписки, чтобы загрузить реальные серверы.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(AppPalette.muted)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 48)
+                    .background(AppPalette.panel.opacity(0.65), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 } else {
                     ForEach(subscriptionStore.profiles) { profile in
                         Button {
@@ -333,18 +350,23 @@ struct ContentView: View {
                                     .frame(width: 38, height: 38)
                                     .background(AppPalette.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 11))
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(profile.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                                    Text(profile.name)
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(.white)
                                     Text("\(profile.protocolType.title) · \(profile.host):\(profile.port)")
-                                        .font(.system(size: 10, design: .monospaced)).foregroundStyle(AppPalette.muted)
+                                        .font(.system(size: 10, design: .monospaced))
+                                        .foregroundStyle(AppPalette.muted)
                                 }
                                 Spacer()
-                                Image(systemName: "chevron.right").foregroundStyle(AppPalette.muted)
+                                Image(systemName: "chevron.right")
+                                    .foregroundStyle(AppPalette.muted)
                             }
                             .padding(13)
                             .background(AppPalette.panel, in: RoundedRectangle(cornerRadius: 16))
                         }
                         .buttonStyle(.plain)
                     }
+
                     Button {
                         Task { await subscriptionStore.refreshSubscription() }
                     } label: {
