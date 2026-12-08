@@ -37,7 +37,9 @@ jobs:
 
       - name: Resolve Xray dependencies
         working-directory: engine
-        run: go mod tidy
+        run: |
+          go get -tool golang.org/x/mobile/cmd/gobind
+          go mod tidy
 
       - name: Build Xray iOS framework
         working-directory: engine
