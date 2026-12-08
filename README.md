@@ -5,7 +5,8 @@ An iOS client project inspired by Xray-based VPN clients.
 ## Implemented
 
 - SwiftUI Home, Profiles and Settings screens.
-- HTTP(S) subscription import.
+- Personal HTTPS subscription URL import (plain HTTP is rejected).
+- Subscription refresh and local profile persistence.
 - Base64 subscription decoding.
 - URI parsing for VLESS, VMess, Trojan, Shadowsocks, Hysteria2, SOCKS and WireGuard.
 - Local profile persistence, refresh and removal.
